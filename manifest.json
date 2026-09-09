@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "xEDD2k",
-  "description": "EDD2k is a browser extension that allows you to grab ed2k links from the current tab.",	
+  "name": "EDD2k - ed2k Link Grabber",
+  "short_name": "EDD2k",
+  "description": "Grab ed2k links from all your open tabs, collect them across pages and copy them to your eMule client.",
+  "version": "2.0.0",
   "author": "exSnake",
-  "version": "1.0",
   "icons": {
     "16": "images/icon-16.png",
     "32": "images/icon-32.png",
@@ -11,12 +12,19 @@
     "128": "images/icon-128.png"
   },
   "action": {
-    "default_popup": "popup.html"
+    "default_popup": "popup.html",
+    "default_title": "EDD2k - grab ed2k links from open tabs"
   },
-  "host_permissions": ["https://*/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
   "permissions": [
-    "activeTab",
+    "tabs",
     "scripting",
     "storage"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
   ]
 }

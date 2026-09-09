@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sketch 001 — EDD2k popup layout</title>
+<link rel="stylesheet" href="../themes/default.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    color: var(--color-text);
+    background: var(--color-bg);
+    padding-top: 56px;
+    min-height: 100vh;
+  }
+
+  /* ---------- sketch chrome (not part of the design) ---------- */
+  #variant-nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 9998;
+    background: #111; color: #fff; border-bottom: 1px solid #333;
+    padding: 10px 16px; display: flex; gap: 8px; align-items: center;
+    font-family: system-ui; font-size: 13px;
+  }
+  #variant-nav .brand { font-weight: 600; margin-right: 12px; opacity: .8; }
+  .variant-tab {
+    background: #222; color: #ccc; border: 1px solid #333; border-radius: 6px;
+    padding: 6px 12px; cursor: pointer; font-size: 13px; transition: all .15s ease;
+  }
+  .variant-tab:hover { background: #2c2c2c; color: #fff; }
+  .variant-tab.active { background: #fff; color: #111; border-color: #fff; }
+
+  #sketch-tools {
+    position: fixed; bottom: 12px; right: 12px; z-index: 9999;
+    font-family: system-ui; font-size: 12px; background: rgba(0,0,0,.78); color: #fff;
+    padding: 10px 12px; border-radius: 8px; opacity: .45; transition: opacity .2s;
+    display: flex; flex-direction: column; gap: 8px; min-width: 210px;
+  }
+  #sketch-tools:hover { opacity: 1; }
+  #sketch-tools label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  #sketch-tools select, #sketch-tools button {
+    font-size: 12px; background: #222; color: #fff; border: 1px solid #444; border-radius: 4px; padding: 3px 6px; cursor: pointer;
+  }
+  #sketch-tools .row { display: flex; gap: 4px; }
+  #sketch-tools .row button.on { background: #fff; color: #111; }
+
+  .stage { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 24px 16px 80px; }
+  .stage h2 { font-size: 15px; font-weight: 600; margin: 0; color: var(--color-text-muted); }
+  .stage p.note { max-width: 520px; margin: 0; font-size: 13px; color: var(--color-text-muted); text-align: center; line-height: 1.5; }
+
+  /* fake browser toolbar to give the popup its real context */
+  .browser {
+    width: 640px; max-width: 100%; background: var(--color-surface); border: 1px solid var(--color-border);
+    border-radius: 10px 10px 0 0; padding: 8px 12px; display: flex; align-items: center; gap: 10px; box-shadow: var(--shadow-sm);
+  }
+  .browser .url { flex: 1; background: var(--color-surface-alt); border-radius: var(--radius-full); padding: 6px 12px; font-size: 12px; color: var(--color-text-muted); }
+  .browser .ext { width: 22px; height: 22px; border-radius: 6px; background: #c8a06a; position: relative; }
+  .browser .ext.active { outline: 2px solid var(--color-primary); }
+  .browser .ext .badge {
+    position: absolute; right: -6px; bottom: -6px; background: var(--color-primary); color: #fff;
+    font-size: 9px; font-weight: 700; padding: 1px 4px; border-radius: 6px; min-width: 14px; text-align: center;
+  }
+
+  .popup-frame {
+    width: var(--popup-w, 380px); background: var(--color-surface); color: var(--color-text);
+    border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-md);
+    overflow: hidden; position: relative; margin-top: -8px;
+  }
+
+  /* ---------- shared popup styles ---------- */
+  .hdr { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--color-border); }
+  .hdr .logo { width: 22px; height: 22px; border-radius: 6px; background: #c8a06a; flex-shrink: 0; }
+  .hdr .title { font-weight: 600; font-size: var(--text-base); }
+  .hdr .spacer { flex: 1; }
+  .pill { font-size: var(--text-xs); font-weight: 600; background: var(--color-primary-soft); color: var(--color-primary); padding: 2px 8px; border-radius: var(--radius-full); }
+  .pill.muted { background: var(--color-surface-alt); color: var(--color-text-muted); }
+  .iconbtn { background: none; border: none; color: var(--color-text-muted); cursor: pointer; font-size: 16px; line-height: 1; padding: 4px; border-radius: var(--radius-sm); transition: all .15s ease; }
+  .iconbtn:hover { background: var(--color-surface-alt); color: var(--color-text); }
+
+  .btn {
+    font-family: inherit; font-size: var(--text-sm); font-weight: 600; border-radius: var(--radius-sm);
+    padding: 8px 12px; border: 1px solid transparent; cursor: pointer; transition: all .15s ease;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+  }
+  .btn:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+  .btn-primary { background: var(--color-primary); color: #fff; }
+  .btn-primary:hover { background: var(--color-primary-hover); }
+  .btn-secondary { background: var(--color-surface); color: var(--color-text); border-color: var(--color-border); }
+  .btn-secondary:hover { background: var(--color-surface-alt); }
+  .btn-ghost { background: none; color: var(--color-text-muted); }
+  .btn-ghost:hover { background: var(--color-surface-alt); color: var(--color-text); }
+  .btn-danger-ghost { background: none; color: var(--color-danger); }
+  .btn-danger-ghost:hover { background: var(--color-danger-soft); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn .spin { width: 12px; height: 12px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .toast {
+    position: absolute; left: 12px; right: 12px; bottom: 12px; background: var(--color-text); color: var(--color-surface);
+    font-size: var(--text-sm); padding: 8px 12px; border-radius: var(--radius-sm); box-shadow: var(--shadow-md);
+    transform: translateY(20px); opacity: 0; pointer-events: none; transition: all .2s ease; display: flex; gap: 8px; align-items: center;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  .status { font-size: var(--text-xs); color: var(--color-text-muted); display: flex; align-items: center; gap: 6px; }
+  .status.ok { color: var(--color-success); }
+  .status.warn { color: var(--color-accent); }
+  .status.err { color: var(--color-danger); }
+
+  .empty { padding: 28px 16px; text-align: center; color: var(--color-text-muted); font-size: var(--text-sm); line-height: 1.5; }
+  .empty .glyph { font-size: 28px; margin-bottom: 8px; opacity: .7; }
+  .empty strong { color: var(--color-text); display: block; margin-bottom: 4px; font-size: var(--text-base); }
+
+  .banner { margin: 10px 12px 0; padding: 8px 10px; border-radius: var(--radius-sm); font-size: var(--text-xs); display: flex; gap: 8px; align-items: flex-start; line-height: 1.4; }
+  .banner.err { background: var(--color-danger-soft); color: var(--color-danger); }
+  .banner.warn { background: var(--color-primary-soft); color: var(--color-primary); }
+
+  /* ---------- Variant A: textarea ---------- */
+  .va textarea {
+    display: block; width: 100%; height: 190px; resize: vertical; border: none; outline: none; padding: 10px 12px;
+    font-family: var(--font-mono); font-size: var(--text-xs); line-height: 1.55; color: var(--color-text); background: var(--color-surface);
+    white-space: pre; overflow: auto;
+  }
+  .va textarea::placeholder { color: var(--color-text-muted); font-family: var(--font-sans); font-size: var(--text-sm); white-space: normal; }
+  .va .ftr { display: flex; gap: 6px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--color-border); background: var(--color-surface-alt); }
+  .va .ftr .spacer { flex: 1; }
+  .va .statusline { padding: 6px 12px; border-top: 1px solid var(--color-border); min-height: 28px; display: flex; align-items: center; }
+
+  /* ---------- Variant B: list ---------- */
+  .vb .grab {
+    margin: 10px 12px; padding: 10px 12px; border: 1px dashed var(--color-border); border-radius: var(--radius-md);
+    display: flex; align-items: center; gap: 10px; background: var(--color-surface-alt);
+  }
+  .vb .grab .txt { flex: 1; min-width: 0; }
+  .vb .grab .txt .t { font-size: var(--text-sm); font-weight: 600; }
+  .vb .grab .txt .s { font-size: var(--text-xs); color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vb .list { max-height: 260px; overflow: auto; }
+  .vb .row {
+    display: grid; grid-template-columns: 20px 1fr auto 20px; gap: 8px; align-items: center;
+    padding: 7px 12px; border-top: 1px solid var(--color-border); transition: background .15s ease;
+  }
+  .vb .row:hover { background: var(--color-surface-alt); }
+  .vb .row.new { background: var(--color-success-soft); }
+  .vb .row input[type=checkbox] { accent-color: var(--color-primary); margin: 0; }
+  .vb .row > div { min-width: 0; }
+  .vb .row .name { font-size: var(--text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vb .row .meta { font-size: var(--text-xs); color: var(--color-text-muted); font-family: var(--font-mono); }
+  .vb .row .size { font-size: var(--text-xs); color: var(--color-text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .vb .row .rm { visibility: hidden; }
+  .vb .row:hover .rm { visibility: visible; }
+  .vb .ftr { display: flex; gap: 6px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--color-border); background: var(--color-surface-alt); }
+  .vb .ftr .sum { flex: 1; font-size: var(--text-xs); color: var(--color-text-muted); }
+  .vb .listhead { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: var(--text-xs); color: var(--color-text-muted); }
+  .vb .listhead .spacer { flex: 1; }
+  .vb .listhead a { color: var(--color-primary); cursor: pointer; text-decoration: none; }
+  .vb .listhead a:hover { text-decoration: underline; }
+
+  /* ---------- Variant C: page / basket tabs ---------- */
+  .vc .seg { display: flex; margin: 10px 12px 0; background: var(--color-surface-alt); border-radius: var(--radius-md); padding: 3px; gap: 3px; }
+  .vc .seg button {
+    flex: 1; font-family: inherit; font-size: var(--text-sm); font-weight: 600; border: none; background: none; color: var(--color-text-muted);
+    padding: 6px 8px; border-radius: 6px; cursor: pointer; transition: all .15s ease; display: flex; justify-content: center; gap: 6px; align-items: center;
+  }
+  .vc .seg button:hover { color: var(--color-text); }
+  .vc .seg button.on { background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-sm); }
+  .vc .seg .cnt { font-size: var(--text-xs); background: var(--color-primary); color: #fff; padding: 0 6px; border-radius: var(--radius-full); min-width: 18px; }
+  .vc .seg button:not(.on) .cnt { background: var(--color-border); color: var(--color-text-muted); }
+  .vc .pane { display: none; }
+  .vc .pane.on { display: block; }
+  .vc .srcline { padding: 8px 12px 4px; font-size: var(--text-xs); color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vc .list { max-height: 250px; overflow: auto; margin-top: 4px; }
+  .vc .row { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 7px 12px; border-top: 1px solid var(--color-border); transition: background .15s ease; }
+  .vc .row:hover { background: var(--color-surface-alt); }
+  .vc .row .name { font-size: var(--text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vc .row .size { font-size: var(--text-xs); color: var(--color-text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .vc .row .add { font-size: var(--text-xs); padding: 3px 8px; }
+  .vc .row.added .add { background: var(--color-success-soft); color: var(--color-success); border-color: transparent; pointer-events: none; }
+  .vc .group { padding: 8px 12px 2px; font-size: var(--text-xs); color: var(--color-text-muted); display: flex; gap: 6px; align-items: center; border-top: 1px solid var(--color-border); }
+  .vc .group:first-child { border-top: none; }
+  .vc .group .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-primary); }
+  .vc .ftr { display: flex; gap: 6px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--color-border); background: var(--color-surface-alt); }
+  .vc .ftr .spacer { flex: 1; }
+  .vc .menu { position: absolute; right: 12px; bottom: 48px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-md); min-width: 190px; padding: 4px; display: none; z-index: 5; }
+  .vc .menu.open { display: block; }
+  .vc .menu button { display: block; width: 100%; text-align: left; background: none; border: none; font-family: inherit; font-size: var(--text-sm); padding: 7px 10px; border-radius: var(--radius-sm); cursor: pointer; color: var(--color-text); }
+  .vc .menu button:hover { background: var(--color-surface-alt); }
+  .vc .menu button.danger { color: var(--color-danger); }
+  .vc .menu hr { border: none; border-top: 1px solid var(--color-border); margin: 4px 0; }
+  .vc .menu .menuopt { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); padding: 7px 10px; cursor: pointer; }
+  .vc .menu .menuopt input { accent-color: var(--color-primary); margin: 0; }
+
+  /* ---------- D/E: multi-tab additions ---------- */
+  .browser .tabcount { font-size: 11px; color: var(--color-text-muted); background: var(--color-surface-alt); padding: 3px 8px; border-radius: var(--radius-full); white-space: nowrap; }
+  .vc .scanline { padding: 8px 12px 4px; font-size: var(--text-xs); color: var(--color-text-muted); display: flex; align-items: center; gap: 6px; }
+  .vc .scanline .spacer { flex: 1; }
+  .vc .scanline a { color: var(--color-primary); cursor: pointer; }
+  .vc .tabgrp { border-top: 1px solid var(--color-border); }
+  .vc .tabhd { display: grid; grid-template-columns: 14px 1fr auto auto; gap: 8px; align-items: center; padding: 7px 12px; cursor: pointer; transition: background .15s ease; }
+  .vc .tabhd:hover { background: var(--color-surface-alt); }
+  .vc .tabhd .chev { font-size: 10px; color: var(--color-text-muted); transition: transform .15s ease; display: inline-block; }
+  .vc .tabgrp.open .tabhd .chev { transform: rotate(90deg); }
+  .vc .tabhd .ttl { min-width: 0; }
+  .vc .tabhd .ttl .t { font-size: var(--text-sm); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vc .tabhd .ttl .s { font-size: var(--text-xs); color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vc .tabhd .n { font-size: var(--text-xs); color: var(--color-text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .vc .tabhd .add { font-size: var(--text-xs); padding: 3px 8px; }
+  .vc .tabgrp .rows { display: none; background: var(--color-surface-alt); }
+  .vc .tabgrp.open .rows { display: block; }
+  .vc .tabgrp .rows .row { padding-left: 34px; border-top: 1px solid var(--color-border); }
+  .vc .tabgrp.done .tabhd .add { background: var(--color-success-soft); color: var(--color-success); border-color: transparent; pointer-events: none; }
+  .vc .skipped { padding: 8px 12px; font-size: var(--text-xs); color: var(--color-text-muted); border-top: 1px solid var(--color-border); }
+  .vc .chip { font-size: 10px; color: var(--color-text-muted); background: var(--color-surface-alt); border: 1px solid var(--color-border); padding: 1px 6px; border-radius: var(--radius-full); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; display: inline-block; vertical-align: middle; }
+  .vc .flatrow { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 6px 12px; border-top: 1px solid var(--color-border); transition: background .15s ease; }
+  .vc .flatrow:hover { background: var(--color-surface-alt); }
+  .vc .flatrow .nm { min-width: 0; }
+  .vc .flatrow .nm .name { font-size: var(--text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vc .flatrow .nm .size { font-size: var(--text-xs); color: var(--color-text-muted); font-variant-numeric: tabular-nums; margin-left: 4px; }
+  .vc .flatrow .add { font-size: var(--text-xs); padding: 3px 8px; }
+  .vc .flatrow.added .add { background: var(--color-success-soft); color: var(--color-success); border-color: transparent; pointer-events: none; }
+  .vc .filter { margin: 6px 12px 2px; display: flex; align-items: center; gap: 6px; background: var(--color-surface-alt); border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 4px 8px; }
+  .vc .filter input { flex: 1; border: none; background: none; outline: none; font-family: inherit; font-size: var(--text-sm); color: var(--color-text); min-width: 0; }
+  .vc .filter span { font-size: 12px; color: var(--color-text-muted); }
+</style>
+</head>
+<body>
+
+<div id="variant-nav">
+  <span class="brand">Sketch 001 · Popup layout</span>
+  <button class="variant-tab active" onclick="showVariant('a', this)">A: Textarea, polished</button>
+  <button class="variant-tab" onclick="showVariant('b', this)">B: Parsed list</button>
+  <button class="variant-tab" onclick="showVariant('c', this)">C: This page / Collected ★ direction</button>
+  <span style="opacity:.5;margin:0 4px">→ round 2</span>
+  <button class="variant-tab" onclick="showVariant('d', this)">D: Open tabs, grouped ★ Selected</button>
+  <button class="variant-tab" onclick="showVariant('e', this)">E: Open tabs, flat</button>
+</div>
+
+<!-- =============================== VARIANT A =============================== -->
+<div id="variant-a" class="variant">
+  <div class="stage">
+    <h2>A — Textarea, polished (path of least resistance)</h2>
+    <p class="note">Same mental model as today: one text box you can copy from. Fixes width, typography, adds a Copy button, a live counter, and feedback after each grab.</p>
+    <div class="browser"><span style="font-size:12px;color:var(--color-text-muted)">◀ ▶ ⟳</span><div class="url">forum.example.it/thread/ubuntu-24-04-lts-iso</div><div class="ext active"><span class="badge" id="a-badge">0</span></div></div>
+    <div class="popup-frame va">
+      <div class="hdr">
+        <div class="logo"></div><span class="title">EDD2k</span>
+        <span class="pill" id="a-pill">0 links</span>
+        <span class="spacer"></span>
+        <button class="iconbtn" title="Settings">⚙</button>
+      </div>
+      <div id="a-banner"></div>
+      <textarea id="a-text" placeholder="No links collected yet. Click “Grab from page” on a page that contains ed2k links — links accumulate across pages until you clear them." spellcheck="false"></textarea>
+      <div class="statusline"><span class="status" id="a-status"></span></div>
+      <div class="ftr">
+        <button class="btn btn-primary" id="a-grab" onclick="A.grab()">⤓ Grab from page</button>
+        <button class="btn btn-secondary" id="a-copy" onclick="A.copy()" disabled>Copy all</button>
+        <span class="spacer"></span>
+        <button class="btn btn-danger-ghost" id="a-clear" onclick="A.clear()" disabled>Clear</button>
+      </div>
+      <div class="toast" id="a-toast"></div>
+    </div>
+  </div>
+</div>
+
+<!-- =============================== VARIANT B =============================== -->
+<div id="variant-b" class="variant" style="display:none">
+  <div class="stage">
+    <h2>B — Parsed list (basket)</h2>
+    <p class="note">Links are parsed into file name + size. New rows from the last grab are highlighted. Rows can be unchecked or removed; copy applies to the selection.</p>
+    <div class="browser"><span style="font-size:12px;color:var(--color-text-muted)">◀ ▶ ⟳</span><div class="url">forum.example.it/thread/ubuntu-24-04-lts-iso</div><div class="ext active"><span class="badge" id="b-badge">0</span></div></div>
+    <div class="popup-frame vb">
+      <div class="hdr">
+        <div class="logo"></div><span class="title">EDD2k</span>
+        <span class="spacer"></span>
+        <button class="iconbtn" title="Settings">⚙</button>
+      </div>
+      <div id="b-banner"></div>
+      <div class="grab">
+        <div class="txt">
+          <div class="t">Grab links from this page</div>
+          <div class="s" id="b-src">Ubuntu 24.04 LTS ISO — forum.example.it</div>
+        </div>
+        <button class="btn btn-primary" id="b-grab" onclick="B.grab()">Grab</button>
+      </div>
+      <div id="b-body"></div>
+      <div class="ftr">
+        <span class="sum" id="b-sum">Nothing collected</span>
+        <button class="btn btn-secondary" id="b-copy" onclick="B.copy()" disabled>Copy</button>
+        <button class="btn btn-danger-ghost" id="b-clear" onclick="B.clear()" disabled>Clear</button>
+      </div>
+      <div class="toast" id="b-toast"></div>
+    </div>
+  </div>
+</div>
+
+<!-- =============================== VARIANT C =============================== -->
+<div id="variant-c" class="variant" style="display:none">
+  <div class="stage">
+    <h2>C — This page / Collected</h2>
+    <p class="note">The popup scans the current tab as soon as it opens (activeTab is granted on click). “This page” shows what was found, “Collected” is the cross-page basket grouped by source. Secondary actions live in a ⋯ menu.</p>
+    <div class="browser"><span style="font-size:12px;color:var(--color-text-muted)">◀ ▶ ⟳</span><div class="url">forum.example.it/thread/ubuntu-24-04-lts-iso</div><div class="ext active"><span class="badge" id="c-badge">0</span></div></div>
+    <div class="popup-frame vc">
+      <div class="hdr">
+        <div class="logo"></div><span class="title">EDD2k</span>
+        <span class="spacer"></span>
+        <button class="iconbtn" title="Settings">⚙</button>
+      </div>
+      <div id="c-banner"></div>
+      <div class="seg">
+        <button id="c-tab-page" class="on" onclick="C.tab('page')">This page <span class="cnt" id="c-cnt-page">0</span></button>
+        <button id="c-tab-basket" onclick="C.tab('basket')">Collected <span class="cnt" id="c-cnt-basket">0</span></button>
+      </div>
+      <div class="pane on" id="c-pane-page"></div>
+      <div class="pane" id="c-pane-basket"></div>
+      <div class="ftr">
+        <button class="btn btn-primary" id="c-main" onclick="C.main()">Add all to collected</button>
+        <span class="spacer"></span>
+        <button class="btn btn-secondary" id="c-copy" onclick="C.copy()">Copy</button>
+        <button class="btn btn-ghost" onclick="C.menu()" title="More">⋯</button>
+      </div>
+      <div class="menu" id="c-menu">
+        <button onclick="C.copy()">Copy collected links</button>
+        <button onclick="C.toast('Downloaded edd2k.emulecollection'); C.menu(false)">Export .emulecollection</button>
+        <button onclick="C.toast('Opening 12 links in eMule…'); C.menu(false)">Send to eMule (ed2k: handler)</button>
+        <hr>
+        <button class="danger" onclick="C.clear(); C.menu(false)">Clear collected</button>
+      </div>
+      <div class="toast" id="c-toast"></div>
+    </div>
+  </div>
+</div>
+
+<!-- =============================== VARIANT D: open tabs, grouped =============================== -->
+<div id="variant-d" class="variant" style="display:none">
+  <div class="stage">
+    <h2>D — Open tabs, grouped by tab</h2>
+    <p class="note">On open the popup scans every tab in the window. Each tab is a collapsible group with its own count and "Add all"; tabs without links are folded into one line. The ⋯ menu offers "close tabs after adding".</p>
+    <div class="browser"><span style="font-size:12px;color:var(--color-text-muted)">◀ ▶ ⟳</span><div class="url">forum.example.it/thread/ubuntu-24-04-lts-iso</div><span class="tabcount">6 tabs</span><div class="ext active"><span class="badge" id="d-badge">0</span></div></div>
+    <div class="popup-frame vc" id="d-frame">
+      <div class="hdr">
+        <div class="logo"></div><span class="title">EDD2k</span>
+        <span class="spacer"></span>
+        <button class="iconbtn" title="Rescan tabs" onclick="D.rescan()">⟳</button>
+        <button class="iconbtn" title="Settings">⚙</button>
+      </div>
+      <div id="d-banner"></div>
+      <div class="seg">
+        <button id="d-tab-page" class="on" onclick="D.tab('page')">Open tabs <span class="cnt" id="d-cnt-page">0</span></button>
+        <button id="d-tab-basket" onclick="D.tab('basket')">Collected <span class="cnt" id="d-cnt-basket">0</span></button>
+      </div>
+      <div class="pane on" id="d-pane-page"></div>
+      <div class="pane" id="d-pane-basket"></div>
+      <div class="ftr">
+        <button class="btn btn-primary" id="d-main" onclick="D.main()">Add all to collected</button>
+        <span class="spacer"></span>
+        <button class="btn btn-secondary" id="d-copy" onclick="D.copy()">Copy</button>
+        <button class="btn btn-ghost" onclick="D.menu()" title="More">⋯</button>
+      </div>
+      <div class="menu" id="d-menu">
+        <label class="menuopt"><input type="checkbox" id="d-closeafter"> Close tabs after adding</label>
+        <hr>
+        <button onclick="D.copy()">Copy collected links</button>
+        <button onclick="D.toast('Downloaded edd2k.emulecollection'); D.menu(false)">Export .emulecollection</button>
+        <button onclick="D.toast('Opening links in eMule…'); D.menu(false)">Send to eMule (ed2k: handler)</button>
+        <hr>
+        <button class="danger" onclick="D.clear(); D.menu(false)">Clear collected</button>
+      </div>
+      <div class="toast" id="d-toast"></div>
+    </div>
+  </div>
+</div>
+
+<!-- =============================== VARIANT E: open tabs, flat =============================== -->
+<div id="variant-e" class="variant" style="display:none">
+  <div class="stage">
+    <h2>E — Open tabs, flat list</h2>
+    <p class="note">Same scan, but one flat list of every link found across tabs. Each row carries a small chip with the source tab; a summary line and a filter box sit on top. Optimized for "add everything, then prune".</p>
+    <div class="browser"><span style="font-size:12px;color:var(--color-text-muted)">◀ ▶ ⟳</span><div class="url">forum.example.it/thread/ubuntu-24-04-lts-iso</div><span class="tabcount">6 tabs</span><div class="ext active"><span class="badge" id="e-badge">0</span></div></div>
+    <div class="popup-frame vc" id="e-frame">
+      <div class="hdr">
+        <div class="logo"></div><span class="title">EDD2k</span>
+        <span class="spacer"></span>
+        <button class="iconbtn" title="Rescan tabs" onclick="E.rescan()">⟳</button>
+        <button class="iconbtn" title="Settings">⚙</button>
+      </div>
+      <div id="e-banner"></div>
+      <div class="seg">
+        <button id="e-tab-page" class="on" onclick="E.tab('page')">Found in tabs <span class="cnt" id="e-cnt-page">0</span></button>
+        <button id="e-tab-basket" onclick="E.tab('basket')">Collected <span class="cnt" id="e-cnt-basket">0</span></button>
+      </div>
+      <div class="pane on" id="e-pane-page"></div>
+      <div class="pane" id="e-pane-basket"></div>
+      <div class="ftr">
+        <button class="btn btn-primary" id="e-main" onclick="E.main()">Add all to collected</button>
+        <span class="spacer"></span>
+        <button class="btn btn-secondary" id="e-copy" onclick="E.copy()">Copy</button>
+        <button class="btn btn-ghost" onclick="E.menu()" title="More">⋯</button>
+      </div>
+      <div class="menu" id="e-menu">
+        <label class="menuopt"><input type="checkbox" id="e-closeafter"> Close tabs after adding</label>
+        <hr>
+        <button onclick="E.copy()">Copy collected links</button>
+        <button onclick="E.toast('Downloaded edd2k.emulecollection'); E.menu(false)">Export .emulecollection</button>
+        <button onclick="E.toast('Opening links in eMule…'); E.menu(false)">Send to eMule (ed2k: handler)</button>
+        <hr>
+        <button class="danger" onclick="E.clear(); E.menu(false)">Clear collected</button>
+      </div>
+      <div class="toast" id="e-toast"></div>
+    </div>
+  </div>
+</div>
+
+<!-- =============================== sketch toolbar =============================== -->
+<div id="sketch-tools">
+  <label>Theme
+    <select onchange="document.querySelector('link[href*=themes]').href='../themes/'+this.value+'.css'">
+      <option value="default">Teal (current)</option>
+      <option value="mule">Mule (from icon)</option>
+      <option value="midnight">Midnight (dark)</option>
+    </select>
+  </label>
+  <label>Popup width
+    <span class="row">
+      <button onclick="setW(320,this)">320</button>
+      <button class="on" onclick="setW(380,this)">380</button>
+      <button onclick="setW(480,this)">480</button>
+    </span>
+  </label>
+  <label>State
+    <select id="state-select" onchange="setState(this.value)">
+      <option value="empty">Empty (first open)</option>
+      <option value="found">Page has links</option>
+      <option value="none">Page has no links</option>
+      <option value="unsupported">Unsupported page (chrome://)</option>
+      <option value="full">Many links collected</option>
+    </select>
+  </label>
+</div>
+
+<script>
+/* ---------------- sample data: real ed2k link shape ---------------- */
+const LINKS = [
+  'ed2k://|file|ubuntu-24.04.2-desktop-amd64.iso|6343219200|0F1D2A3B4C5D6E7F8091A2B3C4D5E6F7|/',
+  'ed2k://|file|debian-12.9.0-amd64-netinst.iso|661651456|1A2B3C4D5E6F708192A3B4C5D6E7F809|/',
+  'ed2k://|file|Big.Buck.Bunny.2008.1080p.x264-OPEN.mkv|276134947|2B3C4D5E6F708192A3B4C5D6E7F8091A|/',
+  'ed2k://|file|Sintel.2010.1080p.x264-OPEN.mkv|1259209476|3C4D5E6F708192A3B4C5D6E7F8091A2B|/',
+  'ed2k://|file|LibreOffice_25.2.1_Win_x86-64.msi|366800000|4D5E6F708192A3B4C5D6E7F8091A2B3C|/',
+  'ed2k://|file|Tears.of.Steel.2012.1080p.x264-OPEN.mov|1024000000|5E6F708192A3B4C5D6E7F8091A2B3C4D|/',
+  'ed2k://|file|Fedora-Workstation-Live-x86_64-41.iso|2385903616|6F708192A3B4C5D6E7F8091A2B3C4D5E|/',
+  'ed2k://|file|linuxmint-22.1-cinnamon-64bit.iso|2903506944|708192A3B4C5D6E7F8091A2B3C4D5E6F|/',
+  'ed2k://|file|Cosmos.Laundromat.2015.2160p.mkv|2200000000|8192A3B4C5D6E7F8091A2B3C4D5E6F70|/',
+  'ed2k://|file|archlinux-2025.03.01-x86_64.iso|1236303872|92A3B4C5D6E7F8091A2B3C4D5E6F7081|/',
+  'ed2k://|file|Blender-4.3.2-windows-x64.msi|352000000|A3B4C5D6E7F8091A2B3C4D5E6F708192|/',
+  'ed2k://|file|Spring.2019.1080p.x264-OPEN.mkv|987654321|B4C5D6E7F8091A2B3C4D5E6F708192A3|/',
+];
+const PAGE_LINKS = LINKS.slice(0, 4);          // what the current tab exposes
+const OLD_LINKS = LINKS.slice(2, 9);            // already collected from earlier pages
+const SOURCES = { 'forum.example.it — Ubuntu 24.04 LTS ISO': LINKS.slice(0,4), 'forum.example.it — Open movies pack': LINKS.slice(2,6), 'mirror.example.org — Distro ISOs': LINKS.slice(6,9) };
+
+function parse(l) {
+  const p = l.split('|');
+  return { raw: l, name: decodeURIComponent(p[2]), size: +p[3], hash: p[4] };
+}
+function fmt(b) {
+  if (b > 1e9) return (b/1e9).toFixed(2) + ' GB';
+  if (b > 1e6) return (b/1e6).toFixed(0) + ' MB';
+  return (b/1e3).toFixed(0) + ' KB';
+}
+function toast(id, msg) {
+  const t = document.getElementById(id); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800);
+}
+function copyText(txt) { try { navigator.clipboard && navigator.clipboard.writeText(txt); } catch (e) {} }
+function spinner(btn, label, ms, done) {
+  const orig = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spin"></span> ' + label;
+  setTimeout(() => { btn.disabled = false; btn.innerHTML = orig; done(); }, ms);
+}
+function banner(id, type, msg) {
+  const el = document.getElementById(id);
+  el.innerHTML = msg ? `<div class="banner ${type}"><span>${type === 'err' ? '⚠' : 'ⓘ'}</span><span>${msg}</span></div>` : '';
+}
+
+/* ---------------- global sketch state ---------------- */
+let STATE = 'empty';
+function setState(s) { STATE = s; A.reset(); B.reset(); C.reset(); }
+function setW(w, btn) {
+  document.querySelectorAll('.popup-frame').forEach(f => f.style.setProperty('--popup-w', w + 'px'));
+  btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('on')); btn.classList.add('on');
+}
+function showVariant(id, btn) {
+  document.querySelectorAll('.variant').forEach(v => v.style.display = 'none');
+  document.querySelectorAll('.variant-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('variant-' + id).style.display = 'block';
+  btn.classList.add('active');
+}
+function initialBasket() { return STATE === 'full' ? new Set(OLD_LINKS.concat(LINKS.slice(9))) : (STATE === 'empty' ? new Set() : new Set(OLD_LINKS)); }
+function pageLinks() { return (STATE === 'found' || STATE === 'full' || STATE === 'empty') ? PAGE_LINKS : []; }
+
+/* ---------------- Variant A ---------------- */
+const A = {
+  set: new Set(),
+  reset() {
+    this.set = initialBasket(); this.render(); document.getElementById('a-status').textContent = '';
+    banner('a-banner', 'err', STATE === 'unsupported' ? 'Chrome doesn’t allow extensions on this page (chrome://, Web Store, PDF viewer). Open a normal web page and try again.' : '');
+    document.getElementById('a-grab').disabled = STATE === 'unsupported';
+  },
+  render() {
+    const ta = document.getElementById('a-text'); ta.value = [...this.set].join('\n');
+    const n = this.set.size;
+    document.getElementById('a-pill').textContent = n + (n === 1 ? ' link' : ' links');
+    document.getElementById('a-badge').textContent = n;
+    document.getElementById('a-copy').disabled = n === 0; document.getElementById('a-clear').disabled = n === 0;
+  },
+  grab() {
+    const st = document.getElementById('a-status'); st.className = 'status'; st.textContent = 'Scanning page…';
+    spinner(document.getElementById('a-grab'), 'Scanning', 500, () => {
+      const found = pageLinks(); const before = this.set.size; found.forEach(l => this.set.add(l));
+      const added = this.set.size - before; this.render();
+      if (!found.length) { st.className = 'status warn'; st.textContent = '⚠ No ed2k links found on this page.'; }
+      else { st.className = 'status ok'; st.textContent = `✓ ${found.length} found on page · ${added} new · ${found.length - added} already collected`; }
+    });
+  },
+  copy() { copyText([...this.set].join('\n')); toast('a-toast', `✓ Copied ${this.set.size} links to clipboard`); },
+  clear() { this.set.clear(); this.render(); document.getElementById('a-status').textContent = ''; toast('a-toast', 'Cleared'); }
+};
+
+/* ---------------- Variant B ---------------- */
+const B = {
+  items: new Map(), fresh: new Set(),
+  reset() {
+    this.items = new Map(); this.fresh = new Set(); initialBasket().forEach(l => this.items.set(l, true));
+    banner('b-banner', 'err', STATE === 'unsupported' ? 'Chrome doesn’t allow extensions on this page. Open a normal web page and try again.' : '');
+    document.getElementById('b-grab').disabled = STATE === 'unsupported';
+    document.getElementById('b-src').textContent = STATE === 'unsupported' ? 'chrome://extensions' : 'Ubuntu 24.04 LTS ISO — forum.example.it';
+    this.render();
+  },
+  render() {
+    const body = document.getElementById('b-body'); const all = [...this.items.keys()];
+    document.getElementById('b-badge').textContent = all.length;
+    if (!all.length) {
+      body.innerHTML = `<div class="empty"><div class="glyph">⤓</div><strong>Nothing collected yet</strong>Links you grab stay here while you browse other pages.</div>`;
+    } else {
+      const sel = all.filter(l => this.items.get(l));
+      body.innerHTML = `<div class="listhead"><span>${all.length} files</span><span class="spacer"></span><a onclick="B.all(true)">Select all</a>·<a onclick="B.all(false)">None</a></div>
+        <div class="list">${all.map(l => { const p = parse(l); return `
+        <div class="row ${this.fresh.has(l) ? 'new' : ''}">
+          <input type="checkbox" ${this.items.get(l) ? 'checked' : ''} onchange="B.toggle('${l}')">
+          <div><div class="name" title="${p.name}">${p.name}</div><div class="meta">${p.hash.slice(0,8)}…</div></div>
+          <span class="size">${fmt(p.size)}</span>
+          <button class="iconbtn rm" title="Remove" onclick="B.remove('${l}')">×</button>
+        </div>`; }).join('')}</div>`;
+    }
+    const sel = all.filter(l => this.items.get(l)); const bytes = sel.reduce((s, l) => s + parse(l).size, 0);
+    document.getElementById('b-sum').textContent = all.length ? `${sel.length}/${all.length} selected · ${fmt(bytes)}` : 'Nothing collected';
+    document.getElementById('b-copy').textContent = sel.length && sel.length < all.length ? `Copy ${sel.length}` : 'Copy';
+    document.getElementById('b-copy').disabled = !sel.length; document.getElementById('b-clear').disabled = !all.length;
+  },
+  toggle(l) { this.items.set(l, !this.items.get(l)); this.render(); },
+  all(v) { this.items.forEach((_, k) => this.items.set(k, v)); this.render(); },
+  remove(l) { this.items.delete(l); this.fresh.delete(l); this.render(); },
+  grab() {
+    spinner(document.getElementById('b-grab'), '', 500, () => {
+      const found = pageLinks(); this.fresh = new Set();
+      found.forEach(l => { if (!this.items.has(l)) { this.items.set(l, true); this.fresh.add(l); } });
+      this.render();
+      toast('b-toast', found.length ? `✓ ${this.fresh.size} new · ${found.length - this.fresh.size} already collected` : '⚠ No ed2k links found on this page');
+    });
+  },
+  copy() { const sel = [...this.items.keys()].filter(l => this.items.get(l)); copyText(sel.join('\n')); toast('b-toast', `✓ Copied ${sel.length} links`); },
+  clear() { this.items.clear(); this.fresh.clear(); this.render(); toast('b-toast', 'Cleared'); }
+};
+
+/* ---------------- Variant C ---------------- */
+const C = {
+  basket: new Set(), page: [], cur: 'page',
+  reset() {
+    this.basket = initialBasket(); this.page = pageLinks(); this.cur = this.page.length ? 'page' : 'basket';
+    banner('c-banner', 'err', STATE === 'unsupported' ? 'Can’t scan this page (chrome://). Your collected links are still here.' : '');
+    this.render();
+  },
+  tab(t) { this.cur = t; this.render(); },
+  render() {
+    const pp = document.getElementById('c-pane-page'), pb = document.getElementById('c-pane-basket');
+    document.getElementById('c-tab-page').classList.toggle('on', this.cur === 'page'); document.getElementById('c-tab-basket').classList.toggle('on', this.cur === 'basket');
+    pp.classList.toggle('on', this.cur === 'page'); pb.classList.toggle('on', this.cur === 'basket');
+    document.getElementById('c-cnt-page').textContent = this.page.length; document.getElementById('c-cnt-basket').textContent = this.basket.size;
+    document.getElementById('c-badge').textContent = this.basket.size;
+
+    const remaining = this.page.filter(l => !this.basket.has(l)).length;
+    if (!this.page.length) pp.innerHTML = `<div class="empty"><div class="glyph">🔍</div><strong>No ed2k links on this page</strong>${STATE === 'unsupported' ? 'This page can’t be scanned.' : 'Scanned 214 links, none were ed2k.'}</div>`;
+    else pp.innerHTML = `<div class="srcline">Found on <b>Ubuntu 24.04 LTS ISO</b> · forum.example.it</div><div class="list">${this.page.map(l => { const p = parse(l); const has = this.basket.has(l); return `
+      <div class="row ${has ? 'added' : ''}"><div class="name" title="${p.name}">${p.name}</div><span class="size">${fmt(p.size)}</span>
+      <button class="btn btn-secondary add" onclick="C.add('${l}')">${has ? '✓ Added' : '+ Add'}</button></div>`; }).join('')}</div>`;
+
+    if (!this.basket.size) pb.innerHTML = `<div class="empty"><div class="glyph">⤓</div><strong>Nothing collected yet</strong>Add links from “This page”; they stay here while you browse.</div>`;
+    else {
+      let html = ''; const seen = new Set();
+      for (const [src, ls] of Object.entries(SOURCES)) {
+        const mine = ls.filter(l => this.basket.has(l) && !seen.has(l)); if (!mine.length) continue; mine.forEach(l => seen.add(l));
+        html += `<div class="group"><span class="dot"></span>${src}</div>` + mine.map(l => { const p = parse(l); return `<div class="row"><div class="name" title="${p.name}">${p.name}</div><span class="size">${fmt(p.size)}</span><button class="iconbtn" title="Remove" onclick="C.remove('${l}')">×</button></div>`; }).join('');
+      }
+      const rest = [...this.basket].filter(l => !seen.has(l));
+      if (rest.length) html += `<div class="group"><span class="dot"></span>Other pages</div>` + rest.map(l => { const p = parse(l); return `<div class="row"><div class="name">${p.name}</div><span class="size">${fmt(p.size)}</span><button class="iconbtn" onclick="C.remove('${l}')">×</button></div>`; }).join('');
+      pb.innerHTML = `<div class="list">${html}</div>`;
+    }
+    const main = document.getElementById('c-main');
+    if (this.cur === 'page') { main.style.display = ''; main.textContent = remaining ? `Add ${remaining === this.page.length ? 'all' : remaining} to collected` : '✓ All added'; main.disabled = !remaining; }
+    else { main.style.display = 'none'; }
+    document.getElementById('c-copy').textContent = `Copy ${this.basket.size || ''}`.trim(); document.getElementById('c-copy').disabled = !this.basket.size;
+  },
+  add(l) { this.basket.add(l); this.render(); },
+  remove(l) { this.basket.delete(l); this.render(); },
+  main() { const n = this.page.filter(l => !this.basket.has(l)).length; this.page.forEach(l => this.basket.add(l)); this.render(); toast('c-toast', `✓ Added ${n} · ${this.basket.size} collected`); },
+  copy() { copyText([...this.basket].join('\n')); toast('c-toast', `✓ Copied ${this.basket.size} links`); this.menu(false); },
+  clear() { this.basket.clear(); this.render(); toast('c-toast', 'Cleared'); },
+  menu(force) { const m = document.getElementById('c-menu'); m.classList.toggle('open', force === undefined ? !m.classList.contains('open') : force); },
+  toast(m) { toast('c-toast', m); }
+};
+
+/* ---------------- Variants D / E: multi-tab scan ---------------- */
+const TABS = [
+  { id: 1, title: 'Ubuntu 24.04 LTS ISO – Thread', host: 'forum.example.it', links: LINKS.slice(0, 2) },
+  { id: 2, title: 'Open movies pack (1080p) – Thread', host: 'forum.example.it', links: LINKS.slice(2, 6) },
+  { id: 3, title: 'Distro ISOs mirror – March 2025', host: 'mirror.example.org', links: LINKS.slice(6, 10) },
+  { id: 4, title: 'Blender 4.3 release notes', host: 'forum.example.it', links: LINKS.slice(10, 12) },
+  { id: 5, title: 'Inbox (3) – Gmail', host: 'mail.google.com', links: [] },
+  { id: 6, title: 'YouTube', host: 'youtube.com', links: [] },
+];
+function scannedTabs() {
+  if (STATE === 'none') return TABS.map(t => ({ ...t, links: [] }));
+  if (STATE === 'unsupported') return TABS.slice(0, 4).concat([{ id: 7, title: 'chrome://extensions', host: 'chrome://', links: [], skipped: true }, { id: 8, title: 'Web Store', host: 'chromewebstore.google.com', links: [], skipped: true }]);
+  return TABS;
+}
+function makeMulti(p, mode) {
+  const N = p.toUpperCase();
+  const M = {
+    basket: new Set(), tabs: [], cur: 'page', open: new Set(), q: '',
+    reset() {
+      this.basket = initialBasket(); this.tabs = scannedTabs(); this.q = '';
+      this.open = new Set(this.tabs.filter(t => t.links.length).slice(0, 2).map(t => t.id));
+      this.cur = this.tabs.some(t => t.links.length) ? 'page' : 'basket';
+      const skipped = this.tabs.filter(t => t.skipped).length;
+      banner(p + '-banner', 'warn', skipped ? `${skipped} tabs skipped (chrome://, Web Store). Links on those pages can’t be read.` : '');
+      this.render();
+    },
+    rescan() {
+      const b = document.querySelector('#' + p + '-frame .iconbtn'); b.style.opacity = .4;
+      const pane = document.getElementById(p + '-pane-page'); pane.innerHTML = `<div class="empty"><div class="glyph"><span class="spin" style="display:inline-block;border-color:var(--color-border);border-top-color:var(--color-primary)"></span></div>Scanning ${this.tabs.length} tabs…</div>`;
+      setTimeout(() => { b.style.opacity = ''; this.render(); this.toast(`✓ Rescanned ${this.tabs.length} tabs`); }, 600);
+    },
+    found() { return this.tabs.flatMap(t => t.links.map(l => ({ l, t }))); },
+    remaining() { return this.found().filter(x => !this.basket.has(x.l)); },
+    tab(t) { this.cur = t; this.render(); },
+    toggleGrp(id) { this.open.has(id) ? this.open.delete(id) : this.open.add(id); this.render(); },
+    render() {
+      const pp = document.getElementById(p + '-pane-page'), pb = document.getElementById(p + '-pane-basket');
+      document.getElementById(p + '-tab-page').classList.toggle('on', this.cur === 'page'); document.getElementById(p + '-tab-basket').classList.toggle('on', this.cur === 'basket');
+      pp.classList.toggle('on', this.cur === 'page'); pb.classList.toggle('on', this.cur === 'basket');
+      const found = this.found(), withLinks = this.tabs.filter(t => t.links.length), without = this.tabs.filter(t => !t.links.length && !t.skipped);
+      document.getElementById(p + '-cnt-page').textContent = found.length; document.getElementById(p + '-cnt-basket').textContent = this.basket.size;
+      document.getElementById(p + '-badge').textContent = this.basket.size;
+
+      if (!found.length) {
+        pp.innerHTML = `<div class="empty"><div class="glyph">🔍</div><strong>No ed2k links in ${this.tabs.length} open tabs</strong>Open the threads you want to grab from and press ⟳.</div>`;
+      } else if (mode === 'grouped') {
+        pp.innerHTML = `<div class="scanline">${found.length} links in ${withLinks.length} of ${this.tabs.length} tabs<span class="spacer"></span><a onclick="${N}.expandAll(true)">Expand</a>·<a onclick="${N}.expandAll(false)">Collapse</a></div><div class="list">` +
+          withLinks.map(t => { const rem = t.links.filter(l => !this.basket.has(l)).length; const bytes = t.links.reduce((s, l) => s + parse(l).size, 0); return `
+          <div class="tabgrp ${this.open.has(t.id) ? 'open' : ''} ${rem ? '' : 'done'}">
+            <div class="tabhd" onclick="${N}.toggleGrp(${t.id})">
+              <span class="chev">▶</span>
+              <div class="ttl"><div class="t" title="${t.title}">${t.title}</div><div class="s">${t.host}</div></div>
+              <span class="n">${t.links.length} · ${fmt(bytes)}</span>
+              <button class="btn btn-secondary add" onclick="event.stopPropagation(); ${N}.addTab(${t.id})">${rem ? '+ Add ' + (rem === t.links.length ? 'all' : rem) : '✓ Added'}</button>
+            </div>
+            <div class="rows">${t.links.map(l => { const q = parse(l), has = this.basket.has(l); return `<div class="row ${has ? 'added' : ''}"><div class="name" title="${q.name}">${q.name}</div><span class="size">${fmt(q.size)}</span><button class="btn btn-secondary add" onclick="${N}.add('${l}')">${has ? '✓' : '+'}</button></div>`; }).join('')}</div>
+          </div>`; }).join('') +
+          (without.length ? `<div class="skipped">${without.length} tabs without links: ${without.map(t => t.title.split(' – ')[0]).join(', ')}</div>` : '') + `</div>`;
+      } else {
+        const q = this.q.toLowerCase(); const vis = found.filter(x => !q || parse(x.l).name.toLowerCase().includes(q) || x.t.title.toLowerCase().includes(q));
+        pp.innerHTML = `<div class="scanline">${found.length} links in ${withLinks.length} of ${this.tabs.length} tabs · ${fmt(found.reduce((s, x) => s + parse(x.l).size, 0))}</div>
+          <div class="filter"><span>⌕</span><input placeholder="Filter by name or tab…" value="${this.q}" oninput="${N}.q=this.value; ${N}.render(); this.focus(); this.setSelectionRange(this.value.length, this.value.length)"></div>
+          <div class="list">` + (vis.length ? vis.map(x => { const r = parse(x.l), has = this.basket.has(x.l); return `
+          <div class="flatrow ${has ? 'added' : ''}"><div class="nm"><div class="name" title="${r.name}">${r.name}</div><span class="chip" title="${x.t.title}">${x.t.title}</span> <span class="size">${fmt(r.size)}</span></div>
+          <span></span><button class="btn btn-secondary add" onclick="${N}.add('${x.l}')">${has ? '✓ Added' : '+ Add'}</button></div>`; }).join('') : `<div class="empty">No links match “${this.q}”.</div>`) + `</div>`;
+      }
+
+      if (!this.basket.size) pb.innerHTML = `<div class="empty"><div class="glyph">⤓</div><strong>Nothing collected yet</strong>Add links from your open tabs; they stay here while you browse.</div>`;
+      else {
+        let html = ''; const seen = new Set();
+        for (const t of this.tabs) { const mine = t.links.filter(l => this.basket.has(l) && !seen.has(l)); if (!mine.length) continue; mine.forEach(l => seen.add(l));
+          html += `<div class="group"><span class="dot"></span>${t.title}</div>` + mine.map(l => { const r = parse(l); return `<div class="row"><div class="name" title="${r.name}">${r.name}</div><span class="size">${fmt(r.size)}</span><button class="iconbtn" title="Remove" onclick="${N}.remove('${l}')">×</button></div>`; }).join(''); }
+        const rest = [...this.basket].filter(l => !seen.has(l));
+        if (rest.length) html += `<div class="group"><span class="dot"></span>Earlier sessions</div>` + rest.map(l => { const r = parse(l); return `<div class="row"><div class="name">${r.name}</div><span class="size">${fmt(r.size)}</span><button class="iconbtn" onclick="${N}.remove('${l}')">×</button></div>`; }).join('');
+        pb.innerHTML = `<div class="list">${html}</div>`;
+      }
+      const main = document.getElementById(p + '-main'); const rem = this.remaining().length;
+      if (this.cur === 'page') { main.style.display = ''; main.textContent = rem ? `Add ${rem === found.length ? 'all ' + rem : rem} to collected` : (found.length ? '✓ All added' : 'Nothing to add'); main.disabled = !rem; }
+      else main.style.display = 'none';
+      document.getElementById(p + '-copy').textContent = `Copy ${this.basket.size || ''}`.trim(); document.getElementById(p + '-copy').disabled = !this.basket.size;
+    },
+    expandAll(v) { this.open = new Set(v ? this.tabs.map(t => t.id) : []); this.render(); },
+    add(l) { this.basket.add(l); this.render(); },
+    addTab(id) { const t = this.tabs.find(t => t.id === id); const n = t.links.filter(l => !this.basket.has(l)).length; t.links.forEach(l => this.basket.add(l)); this.render(); this.afterAdd(n, [t]); },
+    remove(l) { this.basket.delete(l); this.render(); },
+    main() { const rem = this.remaining(); const tabs = [...new Set(rem.map(x => x.t))]; rem.forEach(x => this.basket.add(x.l)); this.render(); this.afterAdd(rem.length, tabs); },
+    afterAdd(n, tabs) {
+      const close = document.getElementById(p + '-closeafter').checked;
+      if (close) { this.tabs = this.tabs.filter(t => !tabs.includes(t)); this.render(); }
+      this.toast(`✓ Added ${n} · ${this.basket.size} collected${close ? ` · closed ${tabs.length} tabs` : ''}`);
+    },
+    copy() { copyText([...this.basket].join('\n')); this.toast(`✓ Copied ${this.basket.size} links`); this.menu(false); },
+    clear() { this.basket.clear(); this.render(); this.toast('Cleared'); },
+    menu(force) { const m = document.getElementById(p + '-menu'); m.classList.toggle('open', force === undefined ? !m.classList.contains('open') : force); },
+    toast(m) { toast(p + '-toast', m); }
+  };
+  return M;
+}
+const D = makeMulti('d', 'grouped'), E = makeMulti('e', 'flat');
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('#c-menu') && !e.target.closest('[onclick="C.menu()"]')) C.menu(false);
+  if (!e.target.closest('#d-menu') && !e.target.closest('[onclick="D.menu()"]')) D.menu(false);
+  if (!e.target.closest('#e-menu') && !e.target.closest('[onclick="E.menu()"]')) E.menu(false);
+});
+const _setState = setState;
+setState = function (s) { _setState(s); D.reset(); E.reset(); };
+setState('found');
+document.getElementById('state-select').value = 'found';
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseEd2k, extractLinks, mergeLinks, formatSize, keyOf } from '../lib/ed2k.js';
+import { parseEd2k, extractLinks, uniqueLinks, formatSize, keyOf } from '../lib/ed2k.js';
 
 const UBUNTU = 'ed2k://|file|ubuntu-24.04.2-desktop-amd64.iso|6343219200|0f1d2a3b4c5d6e7f8091a2b3c4d5e6f7|/';
 const DEBIAN = 'ed2k://|file|debian-12.9.0-amd64-netinst.iso|661651456|1A2B3C4D5E6F708192A3B4C5D6E7F809|h=ABCDEF|/';
@@ -31,13 +31,11 @@ test('extractLinks finds links inside free text and dedupes', () => {
   assert.deepEqual(extractLinks(text), [UBUNTU, DEBIAN]);
 });
 
-test('mergeLinks dedupes by hash and size, not by name', () => {
-  const a = parseEd2k(UBUNTU);
+test('uniqueLinks dedupes by hash and size, not by name', () => {
+  const ubuntu = parseEd2k(UBUNTU);
   const renamed = parseEd2k(UBUNTU.replace('ubuntu-24.04.2-desktop-amd64.iso', 'ubuntu.iso'));
-  const b = parseEd2k(DEBIAN);
-  const { items, added } = mergeLinks([a], [renamed, b]);
-  assert.equal(items.length, 2);
-  assert.deepEqual(added.map(keyOf), [keyOf(b)]);
+  const debian = parseEd2k(DEBIAN);
+  assert.deepEqual(uniqueLinks([ubuntu, renamed, debian]), [ubuntu, debian]);
 });
 
 test('formatSize picks a readable unit', () => {

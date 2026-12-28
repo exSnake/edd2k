@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "EDD2k - ed2k Link Grabber",
   "short_name": "EDD2k",
-  "description": "Grab ed2k links from all your open tabs, collect them across pages, copy them or send them straight to aMule.",
-  "version": "2.1.0",
+  "description": "Find the ed2k links in your open tabs, choose the files you want and send them to aMule or copy them.",
+  "version": "3.0.0",
   "author": "exSnake",
   "icons": {
     "16": "images/icon-16.png",
@@ -14,9 +14,6 @@
   "action": {
     "default_popup": "popup.html",
     "default_title": "EDD2k - grab ed2k links from open tabs"
-  },
-  "background": {
-    "service_worker": "background.js"
   },
   "permissions": [
     "tabs",

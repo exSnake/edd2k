@@ -1,33 +1,36 @@
 # EDD2k - ed2k Link Grabber
 
-A Chrome extension that grabs every ed2k link from **all the tabs you have open**, keeps them in a
-collection while you browse, and hands them to your eMule/aMule client with one click.
+A Chrome extension that finds every ed2k link in **all the tabs you have open** and sends the files
+you choose to aMule.
 
 If you use it, don't forget to add a ⭐
 
 ## How it works
 
 1. Open the threads or pages that contain ed2k links.
-2. Click the EDD2k icon. The popup scans every tab in the current window and lists what it found,
-   grouped by tab, with file name and size.
-3. Add a whole tab or single files to **Collected**. The collection survives navigation and browser
-   restarts; the badge on the icon shows how many links you have.
-4. **Send** links straight to aMule, from a single tab, from all open tabs or from **Collected**.
-   This uses the REST API of aMule Web (`amuleapi`). You can also **Copy** the collection or export
-   it as an `.emulecollection` file.
+2. Click the EDD2k icon. The popup scans every tab in the current window and lists the tabs that
+   have links, with the number of files and their total size. Click a tab to see its files.
+3. Every file starts selected. Uncheck the files or tabs you want to leave out.
+4. Press **Send** to queue the selected files in aMule through the REST API of aMule Web
+   (`amuleapi`), or **Copy** to put their links on the clipboard, one per line.
+
+Files you have sent are marked `sent` until you close the browser. After opening more pages, press
+the rescan button at the top of the popup.
 
 Links are found both in `<a href="ed2k://...">` anchors and in plain text, and are deduplicated by
-hash and size, so the same file linked with two names is collected once.
+hash and size, so a file linked in two tabs or with two names is sent once.
 
-## Settings (⚙ in the popup)
+## Settings
 
-- **Close tabs after adding or sending their links**: tidy up once a tab has been grabbed.
-- **Click the "thanks" button on forum pages with no visible links**: some forums hide ed2k links
-  until you thank the author. When enabled, EDD2k clicks that button for you and the page reloads;
-  rescan with ⟳ afterwards. Off by default.
+Open them with the settings button at the top of the popup. Changes are saved as you make them.
+
 - **aMule Web address**: where your aMule Web is served, for example `http://emule.lan`. A path
   prefix is accepted.
 - **aMule Web password**: the admin password. Leave it blank to use this browser's aMule Web session.
+- **Close tabs after sending their links**: closes a tab once all its files have been sent.
+- **Click "thanks" on forum pages that hide their links**: some forums hide ed2k links until you
+  thank the author. When enabled, EDD2k clicks that button on pages with no visible links and the
+  page reloads; rescan afterwards. Off by default.
 
 ## Installation
 
@@ -40,9 +43,9 @@ From a zip: run `npm run pack`, then drag `dist/edd2k-<version>.zip` onto `chrom
 
 | Permission | Why |
 |------------|-----|
-| `tabs` | Read the title and URL of open tabs to group links by page |
+| `tabs` | Read the title and URL of open tabs to group links by tab |
 | `scripting` + host permissions on `http://` and `https://` | Inject the scanner into every open tab, not only the active one |
-| `storage` | Keep the collection and settings between sessions |
+| `storage` | Keep the settings, and the list of sent files until the browser closes |
 | `cookies` | Read the aMule Web session cookie of the address you configure |
 
 EDD2k sends data only to the aMule Web address you configure: the links you send and, if you set

@@ -2,65 +2,55 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="color-scheme" content="light dark">
   <title>EDD2k</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <header class="hdr">
-    <img class="logo" src="images/icon-32.png" alt="">
-    <span class="title">EDD2k</span>
-    <span class="spacer"></span>
-    <button class="iconbtn" id="rescan" title="Rescan open tabs" aria-label="Rescan open tabs">&#x27F3;</button>
-    <button class="iconbtn" id="settings-toggle" title="Settings" aria-label="Settings">&#x2699;</button>
+  <header>
+    <h1>EDD2k</h1>
+    <button class="icon-button" id="rescan" title="Rescan open tabs" aria-label="Rescan open tabs">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9L13.5 5.7M13.5 2.5v3.2h-3.2"/></svg>
+    </button>
+    <button class="icon-button" id="open-settings" title="Settings" aria-label="Settings">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.6"/><circle cx="8" cy="8" r="1.7"/><path d="M12.6 8.0L14.4 8.0M11.3 11.3L12.5 12.5M8.0 12.6L8.0 14.4M4.7 11.3L3.5 12.5M3.4 8.0L1.6 8.0M4.7 4.7L3.5 3.5M8.0 3.4L8.0 1.6M11.3 4.7L12.5 3.5"/></svg>
+    </button>
   </header>
 
-  <div id="banner" hidden></div>
+  <main id="links-view">
+    <label class="summary" id="summary" hidden>
+      <input type="checkbox" id="select-all" aria-label="Select all files">
+      <span id="summary-text"></span>
+    </label>
+    <div class="list" id="list"></div>
+  </main>
 
-  <section id="settings" class="settings" hidden>
-    <label class="opt">
-      <input type="checkbox" id="opt-close-tabs">
-      <span>Close tabs after adding or sending their links</span>
-    </label>
-    <label class="opt">
-      <input type="checkbox" id="opt-auto-thanks">
-      <span>On forum pages with no visible links, click the "thanks" button to reveal them</span>
-    </label>
+  <main class="settings" id="settings-view" hidden>
+    <button class="text-button back" id="close-settings">Back</button>
     <label class="field">
       <span>aMule Web address</span>
       <input type="text" id="amule-url" placeholder="http://emule.lan" spellcheck="false">
     </label>
     <label class="field">
       <span>aMule Web password</span>
-      <input type="password" id="amule-password" placeholder="Admin password (blank uses this browser's aMule Web session)" autocomplete="off">
+      <input type="password" id="amule-password" placeholder="Blank uses this browser's aMule Web session" autocomplete="off">
     </label>
-  </section>
-
-  <nav class="seg" role="tablist">
-    <button id="tab-tabs" class="on" role="tab" aria-selected="true">Open tabs <span class="cnt" id="cnt-tabs">0</span></button>
-    <button id="tab-collected" role="tab" aria-selected="false">Collected <span class="cnt" id="cnt-collected">0</span></button>
-  </nav>
-
-  <main>
-    <div id="pane-tabs" class="pane on"></div>
-    <div id="pane-collected" class="pane"></div>
+    <label class="option">
+      <input type="checkbox" id="close-tabs">
+      <span>Close tabs after sending their links</span>
+    </label>
+    <label class="option">
+      <input type="checkbox" id="auto-thanks">
+      <span>Click "thanks" on forum pages that hide their links</span>
+    </label>
   </main>
 
-  <footer class="ftr">
-    <button class="btn btn-primary" id="send" disabled>Send 0 to eMule</button>
-    <span class="spacer"></span>
-    <button class="btn btn-secondary" id="add-all" hidden>Add</button>
-    <button class="btn btn-secondary" id="copy">Copy</button>
-    <button class="btn btn-ghost" id="more" title="More actions" aria-label="More actions" aria-haspopup="menu">&#x22EF;</button>
+  <div class="status" id="status" role="status"></div>
+
+  <footer id="footer">
+    <button class="button primary" id="send" disabled>Send 0 to aMule</button>
+    <button class="button" id="copy" disabled>Copy</button>
   </footer>
-
-  <div class="menu" id="menu" role="menu" hidden>
-    <button id="menu-copy" role="menuitem">Copy collected links</button>
-    <button id="menu-export" role="menuitem">Export .emulecollection</button>
-    <hr>
-    <button id="menu-clear" class="danger" role="menuitem">Clear collected</button>
-  </div>
-
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script type="module" src="popup.js"></script>
 </body>

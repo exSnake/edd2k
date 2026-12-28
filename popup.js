@@ -1,4 +1,5 @@
 import { ED2K_FILE_RE, parseEd2k, keyOf, mergeLinks, formatSize } from './lib/ed2k.js';
+import { DEFAULT_AMULE, AmuleError, sendLinks } from './lib/amule.js';
 
 const DEFAULT_SETTINGS = { closeTabs: false, autoThanks: false };
 const TOAST_MS = 1800;
@@ -11,6 +12,9 @@ const state = {
   scanning: false,
   open: new Set(),
   collected: [],
+  sent: new Set(),
+  sending: false,
+  amuleError: null,
   settings: { ...DEFAULT_SETTINGS },
 };
 
@@ -47,8 +51,19 @@ function scanPage(reSource, autoThanks) {
 async function loadState() {
   const data = await chrome.storage.local.get(['links', 'settings', 'ed2kLinks']);
   state.settings = { ...DEFAULT_SETTINGS, ...(data.settings || {}) };
+  state.settings.amule = { ...DEFAULT_AMULE, ...state.settings.amule };
   state.collected = Array.isArray(data.links) ? data.links : [];
   if (data.ed2kLinks) await migrateLegacy(data.ed2kLinks);
+  await loadSent();
+}
+
+async function loadSent() {
+  const data = await chrome.storage.session?.get('sent');
+  state.sent = new Set(data?.sent || []);
+}
+
+async function saveSent() {
+  await chrome.storage.session?.set({ sent: [...state.sent] });
 }
 
 // Version 1 stored a JSON string of raw links under a different key.
@@ -146,19 +161,22 @@ async function addEntries(entries, tabs) {
   state.collected = items;
   await saveCollected();
 
-  let closed = 0;
-  if (state.settings.closeTabs && tabs.length) {
-    const ids = tabs.map((t) => t.id);
-    try {
-      await chrome.tabs.remove(ids);
-      state.tabs = state.tabs.filter((t) => !ids.includes(t.id));
-      closed = ids.length;
-    } catch {
-      // Tab may already be gone; nothing to undo.
-    }
-  }
+  const closed = await closeIfEnabled(tabs);
   render();
   toast(`Added ${added.length} · ${state.collected.length} collected${closed ? ` · closed ${closed} tab${closed === 1 ? '' : 's'}` : ''}`);
+}
+
+async function closeIfEnabled(tabs) {
+  if (!state.settings.closeTabs || !tabs.length) return 0;
+  const ids = tabs.map((t) => t.id);
+  try {
+    await chrome.tabs.remove(ids);
+  } catch {
+    // Tab may already be gone; nothing to undo.
+    return 0;
+  }
+  state.tabs = state.tabs.filter((t) => !ids.includes(t.id));
+  return ids.length;
 }
 
 function sourceOf(entry, tabs) {
@@ -199,16 +217,84 @@ function exportCollection() {
   toast('Downloaded .emulecollection');
 }
 
-// Chrome asks once per link unless the user allows the ed2k handler permanently.
-async function sendToEmule() {
-  if (!state.collected.length) return;
-  for (const entry of state.collected) {
-    const a = document.createElement('a');
-    a.href = entry.link;
-    a.click();
-    await new Promise((r) => setTimeout(r, 250));
+/* ---------------- sending ---------------- */
+
+function unsentIn(tab) {
+  return tab.entries.filter((e) => !state.sent.has(keyOf(e)));
+}
+
+function footerEntries() {
+  if (state.view === 'collected') return state.collected;
+  return mergeLinks([], state.tabs.flatMap(unsentIn)).items;
+}
+
+function tabsHolding(entries) {
+  const keys = new Set(entries.map(keyOf));
+  return state.tabs.filter((t) => t.entries.some((e) => keys.has(keyOf(e))));
+}
+
+async function getSessionToken(base) {
+  try {
+    const cookie = await chrome.cookies.get({ url: `${base}/auth/session`, name: 'amuleapi_token' });
+    return cookie?.value || null;
+  } catch {
+    return null;
   }
-  toast(`Sent ${state.collected.length} link${state.collected.length === 1 ? '' : 's'} to your ed2k client`);
+}
+
+async function sendEntries(entries, tabs) {
+  if (state.sending || !entries.length) return;
+  if (!state.settings.amule.url) return askForAddress();
+
+  state.sending = true;
+  state.amuleError = null;
+  render();
+  try {
+    const links = entries.map((e) => e.link);
+    const summary = await sendLinks({ ...state.settings.amule, links, getSessionToken });
+    await markSent(entries, summary.doneIds);
+    await closeIfEnabled(tabs.filter((t) => !unsentIn(t).length));
+    if (summary.failed.length) state.amuleError = { message: `aMule: ${summary.failed[0].message}` };
+    toast(sentMessage(summary));
+  } catch (error) {
+    if (!(error instanceof AmuleError)) throw error;
+    state.amuleError = describeError(error);
+  } finally {
+    state.sending = false;
+    render();
+  }
+}
+
+function askForAddress() {
+  $('settings').hidden = false;
+  $('amule-url').focus();
+  toast('Set your aMule Web address first');
+}
+
+async function markSent(entries, doneIds) {
+  const done = new Set(doneIds);
+  const keys = new Set(entries.filter((e) => done.has(e.link)).map(keyOf));
+  keys.forEach((key) => state.sent.add(key));
+  state.collected = state.collected.filter((e) => !keys.has(keyOf(e)));
+  await Promise.all([saveSent(), saveCollected()]);
+}
+
+function sentMessage({ added, alreadyShared, failed }) {
+  const parts = [`Sent ${added} to eMule`];
+  if (alreadyShared) parts.push(`${alreadyShared} already there`);
+  if (failed.length) parts.push(`${failed.length} refused`);
+  return parts.join(' · ');
+}
+
+function describeError({ status, code, message }) {
+  if (code === 'not_configured') return { message: 'Set your aMule Web address in settings.' };
+  if (code === 'signed_out' || status === 401) {
+    return { message: 'Sign in to aMule Web, or set the admin password in settings.', signIn: true };
+  }
+  if (status === 403) return { message: 'aMule refused: this password is read-only (guest).' };
+  if (status === 429) return { message: 'aMule is rate limiting this browser. Try again in a few minutes.' };
+  if (code === 'network') return { message: `Can't reach aMule Web at ${state.settings.amule.url}.` };
+  return { message: `aMule: ${message}` };
 }
 
 /* ---------------- rendering ---------------- */
@@ -235,12 +321,24 @@ function render() {
 
 function renderBanner() {
   const banner = $('banner');
-  const parts = [];
-  if (state.skipped) parts.push(`${state.skipped} tab${state.skipped === 1 ? '' : 's'} skipped (chrome://, Web Store, PDF). Links there can't be read.`);
-  if (state.thanked) parts.push(`Clicked "thanks" on ${state.thanked} tab${state.thanked === 1 ? '' : 's'}; they are reloading. Rescan in a moment.`);
-  banner.hidden = parts.length === 0;
-  banner.className = 'banner warn';
-  banner.textContent = parts.join(' ');
+  const notices = [];
+  if (state.skipped) notices.push(`${state.skipped} tab${state.skipped === 1 ? '' : 's'} skipped (chrome://, Web Store, PDF). Links there can't be read.`);
+  if (state.thanked) notices.push(`Clicked "thanks" on ${state.thanked} tab${state.thanked === 1 ? '' : 's'}; they are reloading. Rescan in a moment.`);
+  const lines = [];
+  if (state.amuleError) lines.push(renderAmuleError(state.amuleError));
+  if (notices.length) lines.push(el('div', { text: notices.join(' ') }));
+  banner.hidden = lines.length === 0;
+  banner.className = `banner ${state.amuleError ? 'err' : 'warn'}`;
+  banner.replaceChildren(...lines);
+}
+
+function renderAmuleError({ message, signIn }) {
+  const open = () => chrome.tabs.create({ url: state.settings.amule.url });
+  return el('div', { role: 'alert' }, [
+    message,
+    signIn && ' ',
+    signIn && el('button', { class: 'link', text: 'Open aMule Web', onclick: open }),
+  ]);
 }
 
 function renderNav() {
@@ -297,6 +395,7 @@ function renderTabGroup(tab) {
   const bytes = tab.entries.reduce((s, e) => s + e.size, 0);
   const isOpen = state.open.has(tab.id);
   const have = collectedKeys();
+  const unsent = unsentIn(tab);
 
   const addLabel = remaining.length ? `+ Add ${remaining.length === tab.entries.length ? 'all' : remaining.length}` : '✓ Added';
   const header = el('div', { class: 'tabhd', onclick: () => toggleOpen(tab.id) }, [
@@ -308,12 +407,13 @@ function renderTabGroup(tab) {
       text: addLabel,
       onclick: (e) => { e.stopPropagation(); addEntries(remaining, [tab]); },
     }),
+    renderTabSend(tab, unsent),
   ]);
 
   const rows = el('div', { class: 'rows' }, tab.entries.map((entry) => {
     const added = have.has(keyOf(entry));
     return el('div', { class: 'row' }, [
-      el('div', { class: 'name', text: entry.name, title: entry.name }),
+      el('div', { class: `name${state.sent.has(keyOf(entry)) ? ' sent' : ''}`, text: entry.name, title: entry.name }),
       el('span', { class: 'size', text: formatSize(entry.size) }),
       el('button', {
         class: `btn btn-secondary small${added ? ' done' : ''}`,
@@ -325,6 +425,16 @@ function renderTabGroup(tab) {
   }));
 
   return el('div', { class: `tabgrp${isOpen ? ' open' : ''}` }, [header, rows]);
+}
+
+function renderTabSend(tab, unsent) {
+  const button = el('button', {
+    class: `btn btn-secondary small${unsent.length ? '' : ' done'}`,
+    text: unsent.length ? 'Send' : '✓ Sent',
+    onclick: (e) => { e.stopPropagation(); sendEntries(unsent, [tab]); },
+  });
+  button.disabled = state.sending;
+  return button;
 }
 
 function renderCollectedPane() {
@@ -362,20 +472,30 @@ function renderCollectedPane() {
 }
 
 function renderFooter() {
+  renderSend();
+  renderAddAll();
+
+  const n = state.collected.length;
+  $('copy').hidden = state.view !== 'collected';
+  $('copy').textContent = n ? `Copy ${n}` : 'Copy';
+  $('copy').disabled = n === 0;
+  for (const id of ['menu-copy', 'menu-export', 'menu-clear']) $(id).disabled = n === 0;
+}
+
+function renderSend() {
+  const n = footerEntries().length;
+  $('send').textContent = state.sending ? 'Sending…' : `Send ${n} to eMule`;
+  $('send').disabled = n === 0 || state.scanning || state.sending;
+}
+
+function renderAddAll() {
   const addAll = $('add-all');
   const found = state.tabs.reduce((n, t) => n + t.entries.length, 0);
   const remaining = state.tabs.reduce((n, t) => n + remainingIn(t).length, 0);
 
-  addAll.hidden = state.view !== 'tabs';
+  addAll.hidden = state.view !== 'tabs' || !found;
   addAll.disabled = remaining === 0 || state.scanning;
-  addAll.textContent = remaining
-    ? `Add ${remaining === found ? `all ${remaining}` : remaining} to collected`
-    : (found ? '✓ All added' : 'Nothing to add');
-
-  const n = state.collected.length;
-  $('copy').textContent = n ? `Copy ${n}` : 'Copy';
-  $('copy').disabled = n === 0;
-  for (const id of ['menu-copy', 'menu-export', 'menu-send', 'menu-clear']) $(id).disabled = n === 0;
+  addAll.textContent = remaining ? `Add ${remaining}` : '✓ Added';
 }
 
 function shortTitle(title) {
@@ -419,20 +539,32 @@ function bind() {
   $('opt-auto-thanks').checked = state.settings.autoThanks;
   $('opt-close-tabs').addEventListener('change', (e) => { state.settings.closeTabs = e.target.checked; saveSettings(); });
   $('opt-auto-thanks').addEventListener('change', (e) => { state.settings.autoThanks = e.target.checked; saveSettings(); });
+  bindAmuleSettings();
 
   $('add-all').addEventListener('click', () => {
     const tabs = state.tabs.filter((t) => remainingIn(t).length);
     addEntries(tabs.flatMap(remainingIn), tabs);
   });
   $('copy').addEventListener('click', copyCollected);
+  $('send').addEventListener('click', () => {
+    const entries = footerEntries();
+    sendEntries(entries, tabsHolding(entries));
+  });
 
   $('more').addEventListener('click', (e) => { e.stopPropagation(); setMenu($('menu').hidden); });
   $('menu-copy').addEventListener('click', () => { setMenu(false); copyCollected(); });
   $('menu-export').addEventListener('click', () => { setMenu(false); exportCollection(); });
-  $('menu-send').addEventListener('click', () => { setMenu(false); sendToEmule(); });
   $('menu-clear').addEventListener('click', () => { setMenu(false); clearCollected(); });
   document.addEventListener('click', (e) => { if (!e.target.closest('#menu')) setMenu(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
+}
+
+function bindAmuleSettings() {
+  const { amule } = state.settings;
+  $('amule-url').value = amule.url;
+  $('amule-password').value = amule.password;
+  $('amule-url').addEventListener('input',(e) => { amule.url = e.target.value.trim(); saveSettings(); });
+  $('amule-password').addEventListener('input',(e) => { amule.password = e.target.value; saveSettings(); });
 }
 
 async function main() {

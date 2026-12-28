@@ -19,11 +19,19 @@
   <section id="settings" class="settings" hidden>
     <label class="opt">
       <input type="checkbox" id="opt-close-tabs">
-      <span>Close tabs after adding their links</span>
+      <span>Close tabs after adding or sending their links</span>
     </label>
     <label class="opt">
       <input type="checkbox" id="opt-auto-thanks">
       <span>On forum pages with no visible links, click the "thanks" button to reveal them</span>
+    </label>
+    <label class="field">
+      <span>aMule Web address</span>
+      <input type="text" id="amule-url" placeholder="http://emule.lan" spellcheck="false">
+    </label>
+    <label class="field">
+      <span>aMule Web password</span>
+      <input type="password" id="amule-password" placeholder="Admin password (blank uses this browser's aMule Web session)" autocomplete="off">
     </label>
   </section>
 
@@ -38,8 +46,9 @@
   </main>
 
   <footer class="ftr">
-    <button class="btn btn-primary" id="add-all">Add all to collected</button>
+    <button class="btn btn-primary" id="send" disabled>Send 0 to eMule</button>
     <span class="spacer"></span>
+    <button class="btn btn-secondary" id="add-all" hidden>Add</button>
     <button class="btn btn-secondary" id="copy">Copy</button>
     <button class="btn btn-ghost" id="more" title="More actions" aria-label="More actions" aria-haspopup="menu">&#x22EF;</button>
   </footer>
@@ -47,7 +56,6 @@
   <div class="menu" id="menu" role="menu" hidden>
     <button id="menu-copy" role="menuitem">Copy collected links</button>
     <button id="menu-export" role="menuitem">Export .emulecollection</button>
-    <button id="menu-send" role="menuitem">Send to eMule (ed2k: handler)</button>
     <hr>
     <button id="menu-clear" class="danger" role="menuitem">Clear collected</button>
   </div>

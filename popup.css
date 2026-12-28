@@ -47,6 +47,7 @@ body {
 }
 
 .spacer { flex: 1; }
+[hidden] { display: none !important; }
 
 .hdr {
   display: flex; align-items: center; gap: 10px;
@@ -81,14 +82,22 @@ body {
 
 .banner {
   margin: 10px 12px 0; padding: 8px 10px; border-radius: var(--radius-sm);
-  font-size: 11px; line-height: 1.4; display: flex; gap: 8px; align-items: flex-start;
+  font-size: 11px; line-height: 1.4; display: flex; flex-direction: column; gap: 4px;
 }
 .banner.warn { background: var(--primary-soft); color: var(--primary); }
 .banner.err { background: var(--danger-soft); color: var(--danger); }
+.banner .link { color: inherit; cursor: pointer; background: none; border: none; font: inherit; padding: 0; text-decoration: underline; }
 
 .settings { padding: 8px 12px 4px; border-bottom: 1px solid var(--border); background: var(--bg-alt); }
 .opt { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; padding: 4px 0; cursor: pointer; }
 .opt input { accent-color: var(--primary); margin: 2px 0 0; }
+.field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; padding: 4px 0; }
+.field input {
+  font: inherit; color: var(--text); background: var(--bg); width: 100%;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 5px 8px;
+}
+.field input::placeholder { font-size: 11px; color: var(--muted); }
+.field input:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 
 .seg {
   display: flex; margin: 10px 12px 0; background: var(--bg-alt);
@@ -121,7 +130,7 @@ body {
 
 .tabgrp { border-top: 1px solid var(--border); }
 .tabhd {
-  display: grid; grid-template-columns: 14px 1fr auto auto; gap: 8px; align-items: center;
+  display: grid; grid-template-columns: 14px 1fr auto auto auto; gap: 8px; align-items: center;
   padding: 7px 12px; cursor: pointer; transition: background .15s ease;
 }
 .tabhd:hover { background: var(--bg-alt); }
@@ -141,6 +150,7 @@ body {
 .rows .row { padding-left: 34px; }
 .row:hover { background: var(--bg-alt); }
 .row .name { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.row .name.sent { color: var(--muted); }
 .row .size { font-size: 11px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 .skipped { padding: 8px 12px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--border); }

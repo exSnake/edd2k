@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "EDD2k - ed2k Link Grabber",
   "short_name": "EDD2k",
-  "description": "Grab ed2k links from all your open tabs, collect them across pages and copy them to your eMule client.",
-  "version": "2.0.0",
+  "description": "Grab ed2k links from all your open tabs, collect them across pages, copy them or send them straight to aMule.",
+  "version": "2.1.0",
   "author": "exSnake",
   "icons": {
     "16": "images/icon-16.png",
@@ -21,7 +21,8 @@
   "permissions": [
     "tabs",
     "scripting",
-    "storage"
+    "storage",
+    "cookies"
   ],
   "host_permissions": [
     "http://*/*",

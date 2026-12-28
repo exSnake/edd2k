@@ -1,6 +1,6 @@
 {
   "name": "edd2k",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "description": "Chrome extension that grabs ed2k links from all open tabs",

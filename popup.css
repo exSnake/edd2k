@@ -246,9 +246,9 @@ h1 {
 .option {
   display: flex;
   gap: 10px;
-  align-items: center;
-  min-height: 20px;
 }
+
+.option input { margin-top: 2px; }
 
 /* Status and footer */
 

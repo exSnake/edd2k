@@ -2,12 +2,15 @@ import { ED2K_FILE_RE, parseEd2k, keyOf, uniqueLinks, formatSize } from './lib/e
 import { DEFAULT_AMULE, AmuleError, sendLinks } from './lib/amule.js';
 
 const DEFAULT_SETTINGS = { closeTabs: false, autoThanks: false };
+const THANKS_TIMEOUT_MS = 10000;
+const PAGE_LOAD_TIMEOUT_MS = 15000;
 
 const state = {
   tabs: [],
   otherTabs: 0,
   excluded: new Set(),
   sent: new Set(),
+  thankedThreads: new Set(),
   expanded: new Set(),
   scanning: false,
   sending: false,
@@ -18,30 +21,38 @@ let tabRows = [];
 
 const $ = (id) => document.getElementById(id);
 
-// Runs inside each tab, so it must be self-contained: no imports, no closures.
-function scanPage(reSource, autoThanks) {
-  const re = new RegExp(reSource, 'g');
+/* ---------------- injected into tabs ---------------- */
+
+// These run inside the page, so each must be self-contained: no imports, no closures.
+
+function scanPage(reSource) {
   const found = new Set();
-  const anchors = [...document.querySelectorAll('a[href]')];
-  for (const a of anchors) {
+  for (const a of document.querySelectorAll('a[href]')) {
     const href = (a.getAttribute('href') || '').trim();
     if (/^ed2k:\/\//i.test(href)) found.add(href);
   }
   const text = document.body ? document.body.innerText : '';
-  for (const match of text.matchAll(re)) found.add(match[0]);
+  for (const match of text.matchAll(new RegExp(reSource, 'g'))) found.add(match[0]);
+  return [...found];
+}
 
-  let thanked = false;
-  if (autoThanks && found.size === 0 && window === window.top) {
-    const thanks = anchors.find((a) => {
-      const img = a.querySelector('img');
-      return /ringrazia|thank/i.test(`${img ? img.alt : ''} ${a.textContent}`);
-    });
-    if (thanks) {
-      thanked = true;
-      setTimeout(() => location.assign(thanks.href), 100);
-    }
-  }
-  return { links: [...found], thanked };
+function findThanksButton() {
+  const button = [...document.querySelectorAll('a[href]')].find((a) => (
+    URL.canParse(a.href)
+    && new URL(a.href).searchParams.has('thanks')
+    && [...a.querySelectorAll('img')].some((img) => /^\s*(ringrazia|thank)/i.test(img.alt))
+  ));
+  if (!button) return null;
+  const { origin, pathname, searchParams } = new URL(button.href);
+  return { href: button.href, thread: `${origin}${pathname}?t=${searchParams.get('t')}` };
+}
+
+function requestPage(href) {
+  return fetch(href, { credentials: 'include' }).then((response) => response.ok, () => false);
+}
+
+function navigateTo(href) {
+  location.assign(href);
 }
 
 /* ---------------- storage ---------------- */
@@ -50,16 +61,17 @@ async function loadState() {
   const { settings } = await chrome.storage.local.get('settings');
   state.settings = { ...DEFAULT_SETTINGS, ...settings };
   state.settings.amule = { ...DEFAULT_AMULE, ...state.settings.amule };
-  const session = await chrome.storage.session.get('sent');
+  const session = await chrome.storage.session.get(['sent', 'thankedThreads']);
   state.sent = new Set(session.sent);
+  state.thankedThreads = new Set(session.thankedThreads);
 }
 
 function saveSettings() {
   return chrome.storage.local.set({ settings: state.settings });
 }
 
-function saveSent() {
-  return chrome.storage.session.set({ sent: [...state.sent] });
+function saveSession() {
+  return chrome.storage.session.set({ sent: [...state.sent], thankedThreads: [...state.thankedThreads] });
 }
 
 /* ---------------- scanning ---------------- */
@@ -69,26 +81,31 @@ async function scan() {
   setStatus();
   renderList();
 
-  const tabs = await chrome.tabs.query({ currentWindow: true });
-  const results = await Promise.all(tabs.map(scanTab));
+  let results = await scanTabs();
+  if (state.settings.autoThanks && await revealHiddenLinks(results)) {
+    results = await scanTabs();
+    setStatus();
+  }
 
   state.tabs = results.filter((tab) => tab.entries.length);
   state.otherTabs = results.length - state.tabs.length;
   state.excluded.clear();
   state.scanning = false;
-  reportThanked(results.filter((tab) => tab.thanked).length);
   renderList();
 }
 
+async function scanTabs() {
+  const tabs = await chrome.tabs.query({ currentWindow: true });
+  return Promise.all(tabs.map(scanTab));
+}
+
 async function scanTab({ id, title, url = '' }) {
-  const tab = { id, title: title || url || 'Untitled tab', host: hostOf(url), entries: [], thanked: false };
+  const tab = { id, title: title || url || 'Untitled tab', host: hostOf(url), entries: [] };
   if (!/^https?:/i.test(url)) return tab;
   try {
     const frames = await executeScan(id);
-    const results = frames.map((frame) => frame.result).filter(Boolean);
-    const links = results.flatMap((result) => result.links);
+    const links = frames.flatMap((frame) => frame.result || []);
     tab.entries = uniqueLinks(links.map(parseEd2k).filter(Boolean));
-    tab.thanked = results.some((result) => result.thanked);
     return tab;
   } catch {
     return tab;
@@ -97,7 +114,7 @@ async function scanTab({ id, title, url = '' }) {
 
 // A single blocked iframe can make the all-frames call reject, so retry on the top frame.
 async function executeScan(tabId) {
-  const args = [ED2K_FILE_RE.source, state.settings.autoThanks];
+  const args = [ED2K_FILE_RE.source];
   try {
     return await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: scanPage, args });
   } catch {
@@ -113,8 +130,73 @@ function hostOf(url) {
   }
 }
 
-function reportThanked(count) {
-  if (count) setStatus({ text: `Clicked "thanks" on ${plural(count, 'tab')}, rescan in a moment` });
+/* ---------------- thanks ---------------- */
+
+async function runInTab(tabId, func, args = []) {
+  const [frame] = await chrome.scripting.executeScript({ target: { tabId }, func, args });
+  return frame?.result;
+}
+
+// Forums offer one button per post, so a thanked thread would next offer another author's post.
+async function claimThanks(tabId) {
+  const button = await runInTab(tabId, findThanksButton).catch(() => null);
+  if (!button || state.thankedThreads.has(button.thread)) return null;
+  state.thankedThreads.add(button.thread);
+  return button;
+}
+
+async function thankTab(tab) {
+  const button = await claimThanks(tab.id);
+  if (!button) return false;
+  const accepted = await runInTab(tab.id, requestPage, [button.href]).catch(() => false);
+  if (!accepted) state.thankedThreads.delete(button.thread);
+  return accepted;
+}
+
+async function thankTabs(tabs) {
+  const outcomes = await Promise.all(tabs.map((tab) => within(THANKS_TIMEOUT_MS, thankTab(tab), false)));
+  return tabs.filter((_, index) => outcomes[index]);
+}
+
+async function revealHiddenLinks(tabs) {
+  const withoutLinks = tabs.filter((tab) => !tab.entries.length);
+  const buttons = await Promise.all(withoutLinks.map((tab) => claimThanks(tab.id)));
+  const count = buttons.filter(Boolean).length;
+  if (!count) return false;
+
+  setStatus({ text: `Thanking ${plural(count, 'thread')} to reveal links…` });
+  await saveSession();
+  await Promise.all(withoutLinks.map((tab, index) => buttons[index] && openInTab(tab.id, buttons[index].href)));
+  return true;
+}
+
+function openInTab(tabId, href) {
+  const loaded = nextPageLoad(tabId);
+  runInTab(tabId, navigateTo, [href]).catch(() => {});
+  return loaded;
+}
+
+function nextPageLoad(tabId) {
+  return new Promise((resolve) => {
+    let started = false;
+    const finish = () => {
+      clearTimeout(timer);
+      chrome.tabs.onUpdated.removeListener(onUpdated);
+      resolve();
+    };
+    const onUpdated = (updatedId, { status }) => {
+      if (updatedId !== tabId) return;
+      if (status === 'loading') started = true;
+      if (started && status === 'complete') finish();
+    };
+    const timer = setTimeout(finish, PAGE_LOAD_TIMEOUT_MS);
+    chrome.tabs.onUpdated.addListener(onUpdated);
+  });
+}
+
+function within(ms, promise, fallback) {
+  const timeout = new Promise((resolve) => { setTimeout(resolve, ms, fallback); });
+  return Promise.race([promise, timeout]);
 }
 
 /* ---------------- selection ---------------- */
@@ -176,22 +258,31 @@ async function finishSend(entries, summary) {
   const done = new Set(summary.doneIds);
   const keys = new Set(entries.filter((entry) => done.has(entry.link)).map(keyOf));
   keys.forEach((key) => state.sent.add(key));
-  await saveSent();
+  await saveSession();
   setStatus(describeSummary(summary));
-  if (state.settings.closeTabs) await closeFinishedTabs(keys);
+
+  const { autoThanks, closeTabs } = state.settings;
+  const tabs = state.tabs.filter((tab) => tab.entries.some((entry) => keys.has(keyOf(entry))));
+  const thanked = autoThanks ? await thankTabs(tabs) : [];
+  const finished = closeTabs ? tabs.filter((tab) => !unsentOf(tab.entries).length) : [];
+  await saveSession();
+  await reloadTabs(thanked.filter((tab) => !finished.includes(tab)));
+  setStatus(describeSummary(summary, thanked.length));
+  await removeTabs(finished);
 }
 
-async function closeFinishedTabs(sentKeys) {
-  const finished = state.tabs.filter((tab) => (
-    !unsentOf(tab.entries).length && tab.entries.some((entry) => sentKeys.has(keyOf(entry)))
-  ));
-  if (!finished.length) return;
+function reloadTabs(tabs) {
+  return Promise.allSettled(tabs.map((tab) => chrome.tabs.reload(tab.id)));
+}
+
+async function removeTabs(tabs) {
+  if (!tabs.length) return;
   try {
-    await chrome.tabs.remove(finished.map((tab) => tab.id));
+    await chrome.tabs.remove(tabs.map((tab) => tab.id));
   } catch {
     return;
   }
-  state.tabs = state.tabs.filter((tab) => !finished.includes(tab));
+  state.tabs = state.tabs.filter((tab) => !tabs.includes(tab));
   renderList();
 }
 
@@ -210,10 +301,11 @@ function askForAddress() {
   $('amule-url').focus();
 }
 
-function describeSummary({ added, alreadyShared, failed }) {
+function describeSummary({ added, alreadyShared, failed }, thankedCount = 0) {
   const parts = [];
   if (added) parts.push(`Sent ${added} to aMule`);
   if (alreadyShared) parts.push(`${alreadyShared} already there`);
+  if (thankedCount) parts.push(`thanked ${plural(thankedCount, 'thread')}`);
   const error = failed.length ? `${failed.length} refused: ${failed[0].message}` : '';
   return { text: parts.join(' · '), error };
 }

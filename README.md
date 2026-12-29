@@ -28,9 +28,10 @@ Open them with the settings button at the top of the popup. Changes are saved as
   prefix is accepted.
 - **aMule Web password**: the admin password. Leave it blank to use this browser's aMule Web session.
 - **Close tabs after sending their links**: closes a tab once all its files have been sent.
-- **Click "thanks" on forum pages that hide their links**: some forums hide ed2k links until you
-  thank the author. When enabled, EDD2k clicks that button on pages with no visible links and the
-  page reloads; rescan afterwards. Off by default.
+- **Thank the author when sending links from a forum thread**: presses the thread's "thanks" button
+  (phpBB forums) once its links are sent, before the tab is closed. Tabs that stay open are reloaded.
+  If a page shows no links until you thank the author, scanning presses the button and reads the page
+  again. Each thread is thanked once per browser session. Off by default.
 
 ## Installation
 
